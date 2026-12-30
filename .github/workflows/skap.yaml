@@ -40,6 +40,9 @@ jobs:
 
   package:
     runs-on: ubuntu-latest
+    permissions:
+      id-token: write  # OIDC login to AWS. Runs of pull requests from forks never get it.
+      contents: read
 
     steps:
       - name: Checkout
@@ -69,15 +72,14 @@ jobs:
           docker build -t 003675007768.dkr.ecr.us-west-2.amazonaws.com/connect-packages:kafka-connect-http-${version}-`date +%y%m%d`-`git rev-parse --short HEAD` .
 
       - name: Configure AWS credentials
-        uses: aws-actions/configure-aws-credentials@v1
+        uses: aws-actions/configure-aws-credentials@v6
         with:
-          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
-          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: arn:aws:iam::003675007768:role/StreamkapCIRole
           aws-region: us-west-2
 
       - name: Login to Amazon ECR
         id: login-ecr
-        uses: aws-actions/amazon-ecr-login@v1
+        uses: aws-actions/amazon-ecr-login@v2
 
       - name: docker push
         run: |
