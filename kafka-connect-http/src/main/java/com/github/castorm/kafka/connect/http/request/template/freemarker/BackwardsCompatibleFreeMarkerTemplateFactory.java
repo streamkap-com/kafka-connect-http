@@ -23,6 +23,7 @@ package com.github.castorm.kafka.connect.http.request.template.freemarker;
 import com.github.castorm.kafka.connect.http.model.Offset;
 import com.github.castorm.kafka.connect.http.request.template.spi.Template;
 import com.github.castorm.kafka.connect.http.request.template.spi.TemplateFactory;
+import freemarker.core.TemplateClassResolver;
 import freemarker.template.Configuration;
 import freemarker.template.TemplateException;
 import freemarker.template.Version;
@@ -42,6 +43,7 @@ public class BackwardsCompatibleFreeMarkerTemplateFactory implements TemplateFac
 
     private final Configuration configuration = new Configuration(new Version(2, 3, 30)) {{
         setNumberFormat("computer");
+        setNewBuiltinClassResolver(TemplateClassResolver.ALLOWS_NOTHING_RESOLVER);
     }};
 
     @Override
