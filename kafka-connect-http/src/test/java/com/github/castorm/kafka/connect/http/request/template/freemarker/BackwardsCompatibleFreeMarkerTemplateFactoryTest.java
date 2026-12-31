@@ -22,12 +22,15 @@ package com.github.castorm.kafka.connect.http.request.template.freemarker;
 
 import com.github.castorm.kafka.connect.http.model.Offset;
 import com.google.common.collect.ImmutableMap;
+import freemarker.core.InvalidReferenceException;
+import freemarker.template.TemplateException;
 import org.junit.jupiter.api.Test;
 
 import java.time.Instant;
 
 import static java.util.Collections.emptyMap;
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class BackwardsCompatibleFreeMarkerTemplateFactoryTest {
 
@@ -60,5 +63,50 @@ class BackwardsCompatibleFreeMarkerTemplateFactoryTest {
     void givenTemplateWithTimestampAsEpoch_whenApplyValue_thenReplaced() {
         Offset offset = Offset.of(ImmutableMap.of("timestamp", Instant.parse("2020-01-01T00:00:00Z")), "dummy-endpoint");
         assertThat(factory.create("${offset.timestamp?datetime.iso?long}").apply(offset)).isEqualTo("1577836800000");
+    }
+
+    @Test
+    void givenTemplateCreatingClass_whenApply_thenRefused() {
+        Offset offset = Offset.of(emptyMap(), "dummy-endpoint");
+        String template = "${'freemarker.template.SimpleScalar'?new('text')}";
+        assertThatThrownBy(() -> factory.create(template).apply(offset))
+                .isInstanceOf(TemplateException.class)
+                .hasMessageContaining("freemarker.template.SimpleScalar")
+                .hasMessageContaining("not allowed");
+    }
+
+    @Test
+    void givenInterpretedTemplateCreatingClass_whenApply_thenRefused() {
+        Offset offset = Offset.of(emptyMap(), "dummy-endpoint");
+        String template = "<@r\"${'freemarker.template.SimpleScalar'?new('text')}\"?interpret />";
+        assertThatThrownBy(() -> factory.create(template).apply(offset))
+                .isInstanceOf(TemplateException.class)
+                .hasMessageContaining("freemarker.template.SimpleScalar")
+                .hasMessageContaining("not allowed");
+    }
+
+    @Test
+    void givenTemplateReadingClassOfModel_whenApply_thenUndefined() {
+        Offset offset = Offset.of(emptyMap(), "dummy-endpoint");
+        assertThatThrownBy(() -> factory.create("${class.name}").apply(offset))
+                .isInstanceOf(InvalidReferenceException.class);
+    }
+
+    @Test
+    void givenTemplateWithTimestampAsEpoch_whenApplyStoredTimestamp_thenReplaced() {
+        Offset offset = Offset.of(emptyMap(), "dummy-endpoint", Instant.parse("2020-01-01T00:00:00Z"));
+        assertThat(factory.create("${offset.timestamp?datetime.iso?long}").apply(offset)).isEqualTo("1577836800000");
+    }
+
+    @Test
+    void givenTemplateWithTiebreak_whenApplyValueWithQuotes_thenEscaped() {
+        Offset offset = Offset.of(ImmutableMap.of("tiebreak", "a \"quoted\" value"), "dummy-endpoint");
+        assertThat(factory.create("${(offset.tiebreak?json_string)!''}").apply(offset)).isEqualTo("a \\\"quoted\\\" value");
+    }
+
+    @Test
+    void givenTemplateWithTiebreak_whenApplyWithoutTiebreak_thenEmpty() {
+        Offset offset = Offset.of(emptyMap(), "dummy-endpoint");
+        assertThat(factory.create("${(offset.tiebreak?json_string)!''}").apply(offset)).isEmpty();
     }
 }

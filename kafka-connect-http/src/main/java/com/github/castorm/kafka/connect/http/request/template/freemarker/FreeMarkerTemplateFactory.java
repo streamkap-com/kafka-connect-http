@@ -22,11 +22,11 @@ package com.github.castorm.kafka.connect.http.request.template.freemarker;
 
 import com.github.castorm.kafka.connect.http.request.template.spi.Template;
 import com.github.castorm.kafka.connect.http.request.template.spi.TemplateFactory;
+import freemarker.core.TemplateClassResolver;
 import freemarker.template.Configuration;
 import freemarker.template.TemplateException;
 import freemarker.template.Version;
 import lombok.SneakyThrows;
-import lombok.Value;
 
 import java.io.IOException;
 import java.io.StringReader;
@@ -34,17 +34,19 @@ import java.io.StringWriter;
 import java.io.Writer;
 import java.util.Map;
 
+import static java.util.Collections.singletonMap;
 import static java.util.UUID.randomUUID;
 
 public class FreeMarkerTemplateFactory implements TemplateFactory {
 
     private final Configuration configuration = new Configuration(new Version(2, 3, 30)) {{
         setNumberFormat("computer");
+        setNewBuiltinClassResolver(TemplateClassResolver.ALLOWS_NOTHING_RESOLVER);
     }};
 
     @Override
     public Template create(String template) {
-        return offset -> apply(createTemplate(template), new TemplateModel(offset.toMap()));
+        return offset -> apply(createTemplate(template), singletonMap("offset", offset.toMap()));
     }
 
     @SneakyThrows(IOException.class)
@@ -53,15 +55,9 @@ public class FreeMarkerTemplateFactory implements TemplateFactory {
     }
 
     @SneakyThrows({TemplateException.class, IOException.class})
-    private String apply(freemarker.template.Template template, TemplateModel model) {
+    private String apply(freemarker.template.Template template, Map<String, Object> model) {
         Writer writer = new StringWriter();
         template.process(model, writer);
         return writer.toString();
-    }
-
-    @Value
-    public static class TemplateModel {
-
-        Map<String, ?> offset;
     }
 }
